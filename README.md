@@ -1,2 +1,124 @@
-# Equation-Solver
-Equation Solver
+# EquaSolve — engineering equation workbench
+
+A browser-based engineering equation solver in a single HTML file. It needs no install, no server and no internet connection once loaded.
+
+It is also an installable web app (PWA). On an iPhone or iPad, open the GitHub Pages address in Safari and add it to the Home Screen. It then launches full screen with its own icon and works offline.
+
+Type your equations in any order. EquaSolve finds the unknowns, splits the system into the smallest groups that must be solved together, and solves them with damped Newton–Raphson, falling back to bracketing and Brent's method.
+
+## Features
+
+- **Simultaneous and non-linear solving**
+  - Coupled algebraic equations, with implicit equations and property functions inverted automatically.
+  - Differential equations via `der(y)` plus `$integrate` (adaptive Dormand–Prince RK45).
+  - Arrays, `duplicate … end` blocks, `sum()`, one-line user functions and definite integrals.
+- **Property library**
+  - Steam/water: IAPWS-IF97 regions 1–5, with viscosity (IAPWS 2008) and conductivity (IAPWS 2011).
+  - Refrigerants: R134a, R22, R32, R410A, R1234yf, R717, R290, R600a and R744, using the Peng–Robinson equation tuned to saturation data.
+  - Ideal gases: Air, N2, O2, CO2, H2O, CH4 and others.
+  - Glycol solutions: `PG50` and `EG50` (50/50 by volume) and `PG50M`/`EG50M` (50 % by mass).
+- **Units**
+  - Units attach to constants (`5 [kPa]`), are inferred through the equations, and every equation is checked for dimension *and* scale errors (kJ vs J).
+  - `convert()` handles unit conversions.
+  - SI or English unit systems.
+- **Analysis**
+  - Parametric tables
+  - Curve fitting (polynomial, exponential, power, log, custom non-linear)
+  - Uncertainty propagation (root-sum-square or Monte Carlo)
+  - Bounded optimization
+- **Plots**
+  - X–Y plots
+  - Property diagrams (T-s, P-h, T-v, P-v, h-s) with cycle states that follow constant-pressure lines
+  - Rotating 3D surfaces
+- **Variable descriptions**
+  - A comment at the end of a line labels the variable defined on it: `D = 0.025 [m] "tube inner diameter"`.
+  - Descriptions appear in results and reports.
+- **Reports**
+  - **Print / PDF** builds a report and opens the print dialog, where you choose *Save as PDF*. You can also download the report as HTML.
+- **Saving**
+  - Work is saved in the browser automatically.
+  - Projects can be saved to and opened from `.json` files.
+
+The **Reference** tab in the app documents the full syntax.
+
+## Publish on GitHub Pages
+
+1. Create a new repository on GitHub. It can be public, or private if your plan includes Pages for private repos.
+2. Upload these files, keeping the folder structure. Either:
+   - drag them into the GitHub web page (**Add file → Upload files**), or
+   - push from a terminal:
+     ```bash
+     git init
+     git add .
+     git commit -m "EquaSolve"
+     git branch -M main
+     git remote add origin https://github.com/<you>/<repo>.git
+     git push -u origin main
+     ```
+3. In the repository, go to **Settings → Pages**. Under **Build and deployment**, set **Source = Deploy from a branch**, **Branch = `main`**, **Folder = `/ (root)`**, then **Save**.
+4. After a minute or two the site is live at `https://<you>.github.io/<repo>/`.
+
+`.nojekyll` tells Pages to serve the files as they are, without running Jekyll.
+
+## Install on iPhone / iPad
+
+1. Open `https://<you>.github.io/<repo>/` in **Safari**. Chrome on iOS can also do this on iOS 16.4 and later.
+2. Tap **Share** (the square with an arrow), then **Add to Home Screen**, then **Add**.
+3. Launch EquaSolve from the new icon. It runs full screen and keeps working offline after the first launch.
+
+Notes for iPhone:
+- **Typing:** a row of symbol keys above the editor gives quick access to `= ( ) ^ * / [ ] "` and other symbols. iOS "smart" curly quotes and dashes are converted back to plain `"`, `'` and `-` automatically.
+- **Menu:** **⋯** holds Print / PDF, Save, Open, New and the light/dark toggle.
+- **Save and reports:** these open the iOS share sheet, so you can save to Files, AirDrop, mail and so on. To get a PDF, use **Print / PDF**, pinch outward on the print preview, then Share → **Save to Files**.
+- **Storage:** your work is stored on the device. The Home Screen app keeps its own storage, separate from Safari, so use **Save** to move a project between them.
+- **Updates:** after you push a new version, the app picks it up the next time it is opened with a connection.
+
+Offline support comes from `manifest.webmanifest`, `sw.js` (the service worker, which caches the app) and the icons in `icons/`. Service workers only run over `https://`, which GitHub Pages provides. Opening `index.html` straight from disk still works, just without the install and offline features.
+
+## Project layout
+
+```
+index.html            the built app, which is what GitHub Pages serves (do not edit by hand)
+sw.js                 service worker for offline use (generated by build.py)
+manifest.webmanifest  web-app manifest: name, icons, full-screen display
+icons/                home-screen icons (apple-touch-icon, 192, 512, maskable)
+build.py              bundles src/ into index.html and stamps sw.js
+src/
+  template.html       page skeleton
+  style.css           styles (light/dark, print)
+  props.js            property library (IF97, Peng–Robinson, ideal gases, glycols)
+  units.js            unit parser and algebra
+  engine.js           parser, structural analysis, solvers, ODEs, unit checking, analysis tools
+  charts.js           canvas 2D/3D charts
+  examples.js         example problems
+  ui.js               user interface
+  sw.js               service-worker template
+test/
+  load.js             loads the engine into Node
+  run.js              verification tests (IF97 check values, glycol tables, all examples)
+.github/workflows/test.yml   runs the tests on every push
+```
+
+## Making changes
+
+Edit files in `src/`, then rebuild and test:
+
+```bash
+python3 build.py      # regenerates index.html and sw.js
+node test/run.js      # should end with "all tests passed"
+```
+
+Commit the regenerated `index.html` and `sw.js` along with your source changes. The GitHub Actions workflow fails if either is out of date with `src/`. The build stamps a new cache name into `sw.js` each time, which is how installed copies learn there is an update.
+
+## Accuracy and data sources
+
+- **Steam/water:** IAPWS-IF97. The tests check it against the standard's verification tables. Viscosity and conductivity follow the IAPWS 2008/2011 formulations without the near-critical enhancement.
+- **Refrigerants:** the Peng–Robinson cubic equation, with its temperature function tuned to the saturation pressure at 0 °C and a volume shift matched to liquid density. Uses the IIR reference state.
+  - Expect about 1–3 % error in enthalpy differences and vapor density, and about ±15 % in refrigerant transport properties.
+  - Not a substitute for REFPROP-quality data when accuracy matters.
+- **Ideal gases:** cp polynomials, valid from 273 to 1800 K, with Sutherland/Eucken transport properties.
+- **Glycols:** Melinder, *Properties of Secondary Working Fluids for Indirect Systems* (IIR, 2010), tables at 50 % and 55 % by mass.
+  - The 50/50 by-volume fluids are interpolated to their equivalent mass fraction: 52.7 % for EG and 50.9 % for PG, based on equal volumes at 20 °C before mixing.
+  - About ±1 % for density and cp, ±3–5 % for viscosity and conductivity. Other data sets (e.g. ASHRAE) differ by up to about 10 % in EG viscosity.
+
+Verify results independently before using them for design decisions.
